@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Vilnius: Gedimino</title>
+<meta name="claude:search" content="Трёхмерная игра с открытым миром в центре Вильнюса: проспект Гедимина от Сейма до Кафедральной площади, построенный по данным OpenStreetMap. Игрок ходит пешком, водит машины и арендует электросамокаты через телефон в игре; на улицах пешеходы и транспорт, сменяются день и ночь. Open-world city sandbox in the style of GTA, browser 3D game, Vilnius map.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#0b0d10;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{display:block}
+#start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;padding:6vh 6vw;box-sizing:border-box;background:linear-gradient(180deg,rgba(8,10,14,.55),rgba(8,10,14,.92))}
+#start h1{font-size:clamp(34px,7vw,84px);margin:0;letter-spacing:-.02em;font-weight:800;line-height:.95}
+#start h1 small{display:block;font-size:.26em;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:#e7c66a;margin-bottom:.9em}
+#start p{max-width:560px;color:#c9ced6;line-height:1.5;font-size:15px}
+#keys{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:13px;color:#aeb5bf;max-width:520px;margin:6px 0 22px}
+kbd{display:inline-block;min-width:16px;text-align:center;padding:2px 6px;border-radius:4px;background:#fff;color:#111;font:700 12px Arial;margin-right:2px}
+#barWrap{height:3px;background:rgba(255,255,255,.15);max-width:520px}#bar{height:100%;width:0;background:#e7c66a;transition:width .3s}
+#loadText{font-size:12px;color:#8d95a1;margin:8px 0 18px;letter-spacing:.05em}
+#playBtn{display:none;align-self:flex-start;font:700 17px Arial;padding:14px 44px;border:0;background:#e7c66a;color:#15120a;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
+#start.ready #playBtn{display:block}#start.ready #barWrap{visibility:hidden}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#minimap{position:absolute;left:22px;bottom:22px;width:210px;height:150px;border:2px solid rgba(0,0,0,.75);box-shadow:0 0 0 1px rgba(255,255,255,.18);opacity:.94}
+#loc{position:absolute;left:22px;bottom:180px;font-size:13px;text-shadow:0 1px 3px #000}
+#street{font-weight:700;font-size:16px}#speed{color:#e7c66a;font-weight:700;margin-left:8px}
+#top{position:absolute;right:22px;top:18px;text-align:right;text-shadow:0 1px 4px #000}
+#clock{font:700 26px Arial;letter-spacing:.03em}#money{font:700 20px Arial;color:#7be08c}
+#prompt{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 14px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .15s;white-space:nowrap}
+#toast{position:absolute;left:50%;top:9%;transform:translate(-50%,-12px);background:rgba(10,12,16,.82);border-left:3px solid #34d186;padding:10px 16px;font-size:14px;opacity:0;transition:.25s;max-width:80vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#place{position:absolute;left:250px;bottom:22px;background:rgba(10,12,16,.72);padding:8px 12px;border-left:3px solid #e7c66a;opacity:0;transition:opacity .2s;max-width:340px}
+#place b{display:block;font-size:15px}#place span{font-size:12px;color:#b9c0ca}
+#rideHud{position:absolute;right:22px;top:92px;background:#34d186;color:#06281a;font:700 13px Arial;padding:6px 10px;border-radius:14px;display:none;align-items:center;gap:6px}
+#rideHud i{width:8px;height:8px;border-radius:50%;background:#06281a;display:inline-block}
+#phoneBtn{position:fixed;right:22px;bottom:22px;z-index:8;width:52px;height:52px;border-radius:14px;border:0;background:#111;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#phone{position:fixed;right:22px;bottom:-640px;z-index:9;width:300px;height:600px;background:#0c0d10;border-radius:38px;border:3px solid #2b2d33;box-shadow:0 20px 60px rgba(0,0,0,.7);transition:bottom .28s cubic-bezier(.2,.8,.2,1);overflow:hidden;display:flex;flex-direction:column;user-select:none}
+#phone.open{bottom:22px}
+#pstatus{display:flex;justify-content:space-between;padding:12px 24px 6px;font:700 13px Arial}
+#pbody{flex:1;overflow:hidden;position:relative;background:#f4f5f7;color:#111}
+.ptab{height:100%;display:flex;flex-direction:column}
+#bolthead{background:#34d186;color:#06281a;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:20px}
+#bolthead span{font-size:13px;background:rgba(255,255,255,.55);padding:4px 9px;border-radius:12px}
+#pmap,#pmap2{display:block;width:100%}
+#boltInfo{flex:1;padding:8px 12px;font-size:13px;overflow:hidden}
+.sc{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #e3e5e9}.sc b{flex:1}.dot{width:10px;height:10px;border-radius:50%;background:#34d186}
+.tariff{color:#6b7280;font-size:11px;margin-top:8px}.receipt{background:#e8f8ef;padding:7px 9px;border-radius:8px;margin-bottom:4px;font-size:12px}
+.ride{text-align:center;padding-top:4px}.ride .big{font:800 40px Arial;margin:4px 0}.ride .row{display:flex;justify-content:space-around;color:#4b5563}.ride .cost{font:800 22px Arial;margin-top:8px}
+#boltMain{margin:0 12px 12px;padding:14px;border:0;border-radius:14px;font:700 14px Arial;cursor:pointer}
+#boltMain.go{background:#34d186;color:#06281a}#boltMain.far{background:#d7dae0;color:#555}#boltMain.end{background:#111;color:#fff}
+#scan{position:absolute;inset:0;background:rgba(0,0,0,.88);color:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-size:13px}
+#scan.on{display:flex}#scan div{width:150px;height:150px;border:3px solid #34d186;border-radius:14px;position:relative;overflow:hidden}
+#scan div:after{content:"";position:absolute;left:0;right:0;height:3px;background:#34d186;animation:sc 1s linear infinite}@keyframes sc{from{top:0}to{top:100%}}
+#tab-set{padding:16px;font-size:13px;gap:14px}#tab-set label{display:block;font-weight:700;margin-bottom:6px}#tab-set input[type=range]{width:100%}#tab-set select{width:100%;padding:8px;font-size:14px}
+#ptabs{display:flex;background:#0c0d10}#ptabs button{flex:1;background:none;border:0;color:#8b919c;padding:12px 0 16px;font:700 12px Arial;cursor:pointer}#ptabs button.on{color:#fff}
+#bigmap{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:7;display:none;border:2px solid #000;max-width:94vw;max-height:88vh}
+#joy{position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.35);opacity:0;z-index:6;pointer-events:none}#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45)}
+.tbtn{display:none;position:fixed;z-index:8;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font:700 15px Arial}
+body.touch .tbtn{display:block}body.touch #place{left:22px;bottom:240px}
+</style></head>
+<body>
+<div id="start">
+  <h1><small>Vilnius · Gedimino prospektas</small>От Сейма<br>до Кафедральной</h1>
+  <p>Центр Вильнюса в масштабе 1:1 по данным OpenStreetMap: реальные контуры и высоты зданий, улицы, деревья и больше тысячи настоящих заведений на своих местах.</p>
+  <div id="keys">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>движение · <kbd>Shift</kbd> бег · <kbd>Space</kbd> прыжок / тормоз</span>
+    <span><kbd>F</kbd></span><span>сесть в машину / встать на самокат / выйти</span>
+    <span><kbd>T</kbd></span><span>телефон: Bolt, карта, время суток и графика</span>
+    <span><kbd>M</kbd></span><span>большая карта · колесо мыши — дистанция камеры</span>
+  </div>
+  <div id="barWrap"><div id="bar"></div></div><div id="loadText">Загрузка…</div>
+  <button id="playBtn">Играть</button>
+</div>
+<div id="hud">
+  <canvas id="minimap" width="210" height="150"></canvas>
+  <div id="loc"><span id="street"></span><span id="speed"></span></div>
+  <div id="top"><div id="clock"></div><div id="money"></div></div>
+  <div id="rideHud"></div><div id="place"></div><div id="prompt"></div><div id="toast"></div>
+</div>
+<canvas id="bigmap" width="1100" height="596"></canvas>
+<button id="phoneBtn" title="Телефон (T)">📱</button>
+<div id="phone">
+  <div id="pstatus"><span id="pclock">12:00</span><span>LTE ▂▄▆ 🔋</span></div>
+  <div id="pbody">
+    <div class="ptab" id="tab-bolt"><div id="bolthead">Bolt <span id="wallet"></span></div><canvas id="pmap" width="280" height="190"></canvas><div id="boltInfo"></div><button id="boltMain"></button><div id="scan"><div></div>Сканирую QR-код…</div></div>
+    <div class="ptab" id="tab-map"><canvas id="pmap2" width="280" height="380"></canvas><div style="padding:10px 12px;font-size:12px;color:#555">Зелёные точки — самокаты Bolt. Стрелка — ты.</div></div>
+    <div class="ptab" id="tab-set"><div><label>Время суток</label><input type="range" id="timeRange" min="0" max="23.9" step="0.1"></div><div><label><input type="checkbox" id="timeFlow" checked> Время идёт</label></div><div><label>Графика</label><select id="quality"><option value="low">Низкая (без теней)</option><option value="med">Средняя</option><option value="high">Высокая</option></select></div></div>
+  </div>
+  <div id="ptabs"><button data-tab="bolt">Bolt</button><button data-tab="map">Карта</button><button data-tab="set">Настройки</button></div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<button class="tbtn" data-key="KeyF" style="right:22px;bottom:150px">F</button>
+<button class="tbtn" data-key="Space" style="right:92px;bottom:96px">⤒</button>
+<script type="module" src="dist/game.js"></script>
+</body></html>
