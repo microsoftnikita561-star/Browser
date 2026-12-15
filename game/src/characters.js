@@ -10,6 +10,15 @@ export function makeLoader() {
   const l = new GLTFLoader();
   const d = new DRACOLoader(); d.setDecoderPath('assets/draco/'); l.setDRACOLoader(d);
   l.setMeshoptDecoder(MeshoptDecoder);
+  // Hosts that cannot serve .glb get the same model base64-packed in pack/<name>.json (see tools/pack.py)
+  const direct = l.loadAsync.bind(l);
+  l.loadAsync = async (url) => {
+    try { const r = await fetch(url); if (!r.ok) throw new Error('no glb'); return await l.parseAsync(await r.arrayBuffer(), ''); } catch (e) { /* fall through */ }
+    const name = url.split('/').pop().replace(/\.glb$/, ''), j = await (await fetch(`pack/${name}.json`)).json();
+    const bin = atob(j.glb), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+    return l.parseAsync(buf.buffer, '');
+  };
+  l.direct = direct;
   return l;
 }
 
