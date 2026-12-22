@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Два неба</title>
+<meta name="claude:search" content="Аркада с управлением одной кнопкой: светящаяся манта ныряет в море за упавшими звёздами, выпрыгивает из воды и возвращает их на небо созвездиями. Игрок держит и отпускает палец, мышь или пробел, целится в столбы света, копит множитель, улучшает звёздный атлас и открывает новых существ. Нарисована как живая иллюстрация: закат, полярное сияние, глубина с планктоном, киты. Похоже на бесконечный раннер в духе Alto и Tiny Wings.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b3350">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Forum&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="boot">
+<canvas id="gl" aria-label="Игровое поле"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.6c.7 0 1.2.4 1.5 1l2 4.3 4.7.6c1.5.2 2 1.9 1 2.9l-3.5 3.2.9 4.7c.3 1.4-1.2 2.5-2.5 1.8L12 18.9l-4.1 2.2c-1.3.7-2.8-.4-2.5-1.8l.9-4.7-3.5-3.2c-1-1-.5-2.7 1-2.9l4.7-.6 2-4.3c.3-.6.8-1 1.5-1z" fill="currentColor"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 1.5c.8 6.5 3.9 9.7 10.5 10.5-6.6.8-9.7 4-10.5 10.5C11.2 16 8.1 12.8 1.5 12 8.1 11.2 11.2 8 12 1.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19.5 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<div id="hud" hidden>
+  <div class="score"><b id="score">0</b><span><i id="dist">0 м</i></span></div>
+  <div class="light" id="lightBox" role="meter" aria-label="Запас света" aria-valuemin="0" aria-valuemax="100"><svg><use href="#i-spark"/></svg><div><i id="light"></i></div></div>
+  <button id="pauseB" class="round" aria-label="Пауза"><svg><use href="#i-pause"/></svg></button>
+  <div class="mult" id="mult"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="27"/><circle id="ring" cx="32" cy="32" r="27" pathLength="100"/></svg><b id="multN">×1</b></div>
+  <div class="tail" id="tail"><svg><use href="#i-star"/></svg><b id="tailN">0</b></div>
+</div>
+
+<div id="pops" aria-hidden="true"></div>
+<div id="zone" aria-live="polite"></div>
+<div id="toast" aria-live="polite"></div>
+<p id="hint" aria-live="polite"></p>
+<div id="hurt"></div>
+
+<section id="menu" hidden>
+  <header><h1>Два неба</h1><p>Звёзды упали в море. Подними их обратно.</p></header>
+  <div class="dock">
+    <div class="who"><button id="prevC" class="round" aria-label="Предыдущее существо"><svg><use href="#i-left"/></svg></button><div><b id="cName"></b><span id="cNote"></span></div><button id="nextC" class="round" aria-label="Следующее существо"><svg><use href="#i-right"/></svg></button></div>
+    <button id="playB" class="main">Нырнуть</button>
+    <div class="row"><button id="atlasB" class="soft">Атлас<em id="dustM"></em></button><button id="goalsB" class="soft">Задания</button><button id="setB" class="soft">Звук</button></div>
+    <p id="bestM" class="best"></p>
+  </div>
+</section>
+
+<section id="over" class="veil" hidden>
+  <div class="card">
+    <h2 id="oTitle"></h2>
+    <div class="total"><b id="oScore">0</b><span id="oBest"></span></div>
+    <figure id="oSky"></figure>
+    <dl id="oStats"></dl>
+    <ul id="oGoals" class="goals"></ul>
+    <div class="acts"><button id="againB" class="main">Ещё раз</button><div class="row"><button id="oAtlasB" class="soft"></button><button id="oMenuB" class="soft">На берег</button></div></div>
+  </div>
+</section>
+
+<section id="pause" class="veil" hidden>
+  <div class="card small">
+    <h2 id="pTitle">Пауза</h2>
+    <ul id="pGoals" class="goals"></ul>
+    <div class="sets" id="sets">
+      <label><span>Музыка</span><input type="checkbox" role="switch" id="setMusic"></label>
+      <label><span>Звуки</span><input type="checkbox" role="switch" id="setSfx"></label>
+      <label><span>Тряска и вспышки</span><input type="checkbox" role="switch" id="setShake"></label>
+    </div>
+    <div class="acts"><button id="resumeB" class="main">Плыть дальше</button><div class="row"><button id="pMenuB" class="soft">Закончить заплыв</button></div></div>
+  </div>
+</section>
+
+<section id="atlas" hidden>
+  <header><h2>Звёздный атлас</h2><p class="dust"><svg><use href="#i-spark"/></svg><b id="dustA"></b></p><button id="atlasX" class="round" aria-label="Закрыть атлас"><svg><use href="#i-close"/></svg></button></header>
+  <div id="track" tabindex="0" aria-label="Созвездия"></div>
+  <footer><button id="aPrev" class="round" aria-label="Предыдущее созвездие"><svg><use href="#i-left"/></svg></button><p id="aHow">Искры приносят звёзды, вынесенные на небо, и задания</p><button id="aNext" class="round" aria-label="Следующее созвездие"><svg><use href="#i-right"/></svg></button></footer>
+</section>
+
+<p id="load">Зажигаем звёзды…</p>
+
+<script src="js/util.js"></script>
+<script src="js/data.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
